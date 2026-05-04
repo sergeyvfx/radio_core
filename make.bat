@@ -55,6 +55,9 @@ set TARGET_DEBUG_TEST=0
 set TARGET_DEBUG_INSTALL=0
 
 set MSBUILD_VERBOSITY="minimal"
+
+REM NOTE: The extensin is automatically adjusted to .slnx for newer versions
+REM       of the Visual Studio.
 set SOLUTION_NAME="radio_core.sln"
 
 REM ============================================================================
@@ -223,20 +226,31 @@ set VS_VERSION_SEMANTIC=
 for /f "usebackq tokens=1* delims=: " %%i in (`"%VSWHERE%" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64`) do (
   if /i "%%i"=="installationPath" set VS_INSTALL_DIR=%%j
   if /i "%%i"=="displayName" set VS_DISPLAY_NAME=%%j
-  if /i "%%i"=="catalog_productLineVersion" set VS_VERSION_YEAR=%%j
   if /i "%%i"=="catalog_productSemanticVersion" set VS_VERSION_SEMANTIC=%%j
+
+  REM Up until Visual Studio 2022 the catalog_productLineVersion is the
+  REM variable that holds the year. The Visual Studio 2026 contains the
+  REM short version in the catalog_productLineVersion, and the year is
+  REM stored in catalog_featureReleaseYear (and this variable is not by older
+  REM versions of the Visual Studio).
+  if /i "%%i"=="catalog_featureReleaseYear" set VS_VERSION_YEAR=%%j
+  if /i "%%i"=="catalog_productLineVersion" if VS_VERSION_YEAR=="" set VS_VERSION_YEAR=%%j
 )
 REM CMake expects both version and the year, for example the proper generator
 REM name is "Visual Studio 15 2017 Win64". Here we extract the major version
 REM from semantic version.
 REM
-REM TODO(sergey): Split y the dot, instead of doing substring selection.
+REM TODO(sergey): Split by the dot, instead of doing substring selection.
 set VS_VERSION_SHORT=%VS_VERSION_SEMANTIC:~0,2%
 
 REM Set up the build environment to the detected toolchain and processor.
 echo Detected %VS_DISPLAY_NAME%
 set VCVARSALL=%VS_INSTALL_DIR%\VC\Auxiliary\Build\vcvarsall.bat
 call "%VCVARSALL%" %VCVARSALL_ARCH%
+
+if %VS_VERSION_YEAR% GEQ 2026 (
+  set SOLUTION_NAME=%SOLUTION_NAME:.sln=.slnx%
+)
 
 REM ============================================================================
 REM Perform some sanity checks, to see all commands and such are found.
