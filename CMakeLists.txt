@@ -10,7 +10,8 @@ cmake_minimum_required(VERSION 3.19)
 ################################################################################
 # Options.
 
-option(WITH_TOOLS "Enable building command line tools" ON)
+option(WITH_TOOLS
+       "Enable building command line tools (some tests require them)" ON)
 option(WITH_DEBUG_TOOLS
        "Enable building command line tools used for development and debug" OFF)
 

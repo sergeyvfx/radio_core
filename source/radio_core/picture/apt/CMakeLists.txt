@@ -32,22 +32,30 @@ radio_core_install_with_directory(
 )
 
 ################################################################################
-# Regression tests.
-
-if(WITH_TESTS)
-  add_test(
-    NAME radio_core_picture_apt_decode_test
-    COMMAND ${Python3_EXECUTABLE}
-        ${CMAKE_CURRENT_SOURCE_DIR}/test/decoder_test.py
-        --test_srcdir ${PROJECT_SOURCE_DIR}/data/test/apt
-        --report_rootdir=${CMAKE_BINARY_DIR}/test
-        --apt_decoder=$<TARGET_FILE:apt_decoder>
-  )
-endif()
-
-################################################################################
 # Tools.
 
 if(WITH_TOOLS)
   add_subdirectory(tool)
+endif()
+
+################################################################################
+# Regression tests.
+
+if(WITH_TESTS)
+  if(TARGET apt_decoder)
+    add_test(
+      NAME radio_core_picture_apt_decode_test
+      COMMAND ${Python3_EXECUTABLE}
+          ${CMAKE_CURRENT_SOURCE_DIR}/test/decoder_test.py
+          --test_srcdir ${PROJECT_SOURCE_DIR}/data/test/apt
+          --report_rootdir=${CMAKE_BINARY_DIR}/test
+          --apt_decoder=$<TARGET_FILE:apt_decoder>
+    )
+  else()
+    message(WARNING "APT decoder test is skipped (requires command line tools)")
+    add_test(NAME radio_core_picture_apt_decode_test
+             COMMAND ${CMAKE_COMMAND} -E false)
+    set_tests_properties(radio_core_picture_apt_decode_test
+                         PROPERTIES SKIP_RETURN_CODE 1)
+  endif()
 endif()

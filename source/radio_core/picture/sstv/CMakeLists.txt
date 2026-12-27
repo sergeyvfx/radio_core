@@ -54,6 +54,13 @@ radio_core_install_with_directory(
 )
 
 ################################################################################
+# Tools.
+
+if(WITH_TOOLS)
+  add_subdirectory(tool)
+endif()
+
+################################################################################
 # Regression tests.
 
 function(radio_core_picture_sstv_test PRIMITIVE_NAME)
@@ -75,14 +82,22 @@ function(radio_core_sstv_decoder_mode_test MODE)
     return()
   endif()
 
-  add_test(
-    NAME radio_core_picture_sstv_decode_${MODE}_test
-    COMMAND ${Python3_EXECUTABLE}
-        ${CMAKE_CURRENT_SOURCE_DIR}/test/${MODE}.py
-        --test_srcdir ${PROJECT_SOURCE_DIR}/data/test/sstv/${MODE}
-        --report_rootdir=${CMAKE_BINARY_DIR}/test
-        --sstv_decoder=$<TARGET_FILE:sstv_decoder>
-  )
+  if(TARGET sstv_decoder)
+    add_test(
+      NAME radio_core_picture_sstv_decode_${MODE}_test
+      COMMAND ${Python3_EXECUTABLE}
+          ${CMAKE_CURRENT_SOURCE_DIR}/test/${MODE}.py
+          --test_srcdir ${PROJECT_SOURCE_DIR}/data/test/sstv/${MODE}
+          --report_rootdir=${CMAKE_BINARY_DIR}/test
+          --sstv_decoder=$<TARGET_FILE:sstv_decoder>
+    )
+  else()
+    message(WARNING "SSTV ${MODE} decoder test is skipped (requires command line tools)")
+    add_test(NAME radio_core_picture_sstv_decode_${MODE}_test
+             COMMAND ${CMAKE_COMMAND} -E false)
+    set_tests_properties(radio_core_picture_sstv_decode_${MODE}_test
+                         PROPERTIES SKIP_RETURN_CODE 1)
+  endif()
 endfunction()
 
 radio_core_sstv_decoder_mode_test(pd90)
@@ -91,10 +106,3 @@ radio_core_sstv_decoder_mode_test(pd160)
 radio_core_sstv_decoder_mode_test(pd180)
 radio_core_sstv_decoder_mode_test(pd240)
 radio_core_sstv_decoder_mode_test(pd290)
-
-################################################################################
-# Tools.
-
-if(WITH_TOOLS)
-  add_subdirectory(tool)
-endif()
