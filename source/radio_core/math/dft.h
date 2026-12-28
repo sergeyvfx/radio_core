@@ -185,8 +185,10 @@ inline auto CalculateMultipleDFTBinsGoertzel(
     const std::span<const RealType> bins,
     const std::span<BaseComplex<RealType>> dft_storage)
     -> std::span<BaseComplex<RealType>> {
-  const size_t num_samples = samples.size();
-  for (size_t i = 0; i < num_samples; ++i) {
+  assert(bins.size() <= dft_storage.size());
+
+  const size_t num_bins = bins.size();
+  for (size_t i = 0; i < num_bins; ++i) {
     dft_storage[i] = CalculateDFTBinGoertzel(samples, bins[i]);
   }
   return dft_storage.subspan(0, bins.size());
