@@ -135,7 +135,7 @@ struct Kernel<Complex, float, Complex4::kIsVectorized> {
       Complex4 output4_1(Complex(0));
       Complex4 output4_2(Complex(0));
 
-      const size_t num_samples_aligned = num_samples & ~size_t(15);
+      const size_t num_samples_aligned = num_samples & ~size_t(7);
       const Complex* aligned_f_end = f_begin + num_samples_aligned;
 
       while (f_ptr < aligned_f_end) {

@@ -69,7 +69,7 @@ struct Kernel {
           typename VectorizedBase<OutputType>::template VectorizedType<4>;
       OutputType4 output4(OutputType(0));
 
-      const size_t num_samples_aligned = num_samples & ~size_t(7);
+      const size_t num_samples_aligned = num_samples & ~size_t(3);
       const FType* aligned_f_end = f_begin + num_samples_aligned;
 
       while (f_ptr < aligned_f_end) {
