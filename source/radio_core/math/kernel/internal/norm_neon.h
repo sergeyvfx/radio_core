@@ -18,14 +18,14 @@
 #  include "radio_core/math/kernel/internal/kernel_common.h"
 #  include "radio_core/math/math.h"
 
-namespace radio_core::norm_kernel_internal {
+namespace radio_core::kernel::norm_internal {
 
 template <class T, bool SpecializationMarker>
 struct Kernel;
 
 // Specialization for Norm<Complex, float>
 template <>
-struct Kernel<Complex, Complex4::kIsVectorized> {
+struct Kernel<float, Complex4::kIsVectorized> {
   static inline auto Execute(const std::span<const Complex>& samples,
                              const std::span<float>& absolute_values)
       -> std::span<float> {
@@ -78,7 +78,7 @@ struct Kernel<Complex, Complex4::kIsVectorized> {
 
 // Specialization for Norm<HalfComplex, float>
 template <>
-struct Kernel<HalfComplex, HalfComplex8::kIsVectorized> {
+struct Kernel<Half, HalfComplex8::kIsVectorized> {
   static inline auto Execute(const std::span<const HalfComplex>& samples,
                              const std::span<Half>& absolute_values)
       -> std::span<Half> {
@@ -125,6 +125,6 @@ struct Kernel<HalfComplex, HalfComplex8::kIsVectorized> {
 
 #  endif  // RADIO_CORE_HAVE_HALF
 
-}  // namespace radio_core::norm_kernel_internal
+}  // namespace radio_core::kernel::norm_internal
 
 #endif  // ISA_CPU_ARM_NEON
