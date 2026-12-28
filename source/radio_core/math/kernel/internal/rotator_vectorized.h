@@ -74,6 +74,8 @@ struct Kernel {
         samples_ptr += 8;
         output_ptr += 8;
       }
+
+      phase = phase8.template Extract<0>();
     }
 
     // TODO(sergey): Investigate if auto-vectorization helps for non-explicitly
