@@ -160,7 +160,7 @@ struct VectorizedComplexTypeInfo<Half, 8, true> {
   //////////////////////////////////////////////////////////////////////////////
   // Store.
 
-  static inline void Store(const float16x8x2_t& value, HalfComplex dst[4]) {
+  static inline void Store(const float16x8x2_t& value, HalfComplex dst[8]) {
     vst2q_f16(CastPtr(dst), value);
   }
 

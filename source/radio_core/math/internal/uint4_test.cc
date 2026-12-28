@@ -80,6 +80,24 @@ TEST(UInt4, Extract) {
   }
 }
 
+TEST(UInt4, ExtractLow) {
+  const UInt4 value = UInt4(2, 3, 4, 5);
+
+  const UInt2 low = value.ExtractLow();
+
+  EXPECT_EQ(low.Extract<0>(), 2);
+  EXPECT_EQ(low.Extract<1>(), 3);
+}
+
+TEST(UInt4, ExtractHigh) {
+  const UInt4 value = UInt4(2, 3, 4, 5);
+
+  const UInt2 low = value.ExtractHigh();
+
+  EXPECT_EQ(low.Extract<0>(), 4);
+  EXPECT_EQ(low.Extract<1>(), 5);
+}
+
 TEST(UInt4, ExtractXYZW) {
   {
     const UInt4 value = UInt4(2, 3, 4, 5);

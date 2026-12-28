@@ -38,13 +38,8 @@ struct VectorizedIntTypeInfo<uint32_t, 4, true> {
                           const uint32_t b,
                           const uint32_t c,
                           const uint32_t d) -> uint32x4_t {
-    // NOTE: Can not trust order of function arguments in memory, so ensure they
-    // are loaded into a continuous memory chunk.
-    //
-    // TODO(sergey): Optimize this somehow, avoiding possible extra memory
-    // transfers.
-    const uint32_t values[4] = {a, b, c, d};
-    return Load(values);
+    return vsetq_lane_u32(
+        d, vsetq_lane_u32(c, vsetq_lane_u32(b, vdupq_n_u32(a), 1), 2), 3);
   }
 
   static inline auto Load(const uint32_t value) -> uint32x4_t {
@@ -75,6 +70,14 @@ struct VectorizedIntTypeInfo<uint32_t, 4, true> {
     static_assert(Index < kSize);
 
     return vgetq_lane_u32(value, Index);
+  }
+
+  static inline auto ExtractLow(const uint32x4_t& value) -> UInt2 {
+    return UInt2(Extract<0>(value), Extract<1>(value));
+  }
+
+  static inline auto ExtractHigh(const uint32x4_t& value) -> UInt2 {
+    return UInt2(Extract<2>(value), Extract<3>(value));
   }
 
   //////////////////////////////////////////////////////////////////////////////

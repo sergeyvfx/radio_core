@@ -54,13 +54,16 @@ struct VectorizedComplexTypeInfo<Half, 4, true> {
                           const HalfComplex& b,
                           const HalfComplex& c,
                           const HalfComplex& d) -> float16x4x2_t {
-    // NOTE: Can not trust order of function arguments in memory, so ensure they
-    // are loaded into a continuous memory chunk.
-    //
-    // TODO(sergey): Optimize this somehow, avoiding possible extra memory
-    // transfers.
-    const HalfComplex values[4] = {a, b, c, d};
-    return Load(values);
+    float16x4x2_t r;
+    r.val[0] = vdup_n_f16(_Float16(a.real));
+    r.val[0] = vset_lane_f16(_Float16(b.real), r.val[0], 1);
+    r.val[0] = vset_lane_f16(_Float16(c.real), r.val[0], 2);
+    r.val[0] = vset_lane_f16(_Float16(d.real), r.val[0], 3);
+    r.val[1] = vdup_n_f16(_Float16(a.imag));
+    r.val[1] = vset_lane_f16(_Float16(b.imag), r.val[1], 1);
+    r.val[1] = vset_lane_f16(_Float16(c.imag), r.val[1], 2);
+    r.val[1] = vset_lane_f16(_Float16(d.imag), r.val[1], 3);
+    return r;
   }
 
   static inline auto Load(const HalfComplex& value) -> float16x4x2_t {
@@ -116,6 +119,8 @@ struct VectorizedComplexTypeInfo<Half, 4, true> {
 
   static inline auto Multiply(const float16x4x2_t& lhs,
                               const float16x4x2_t& rhs) -> float16x4x2_t {
+#    if 0
+    // Naive implementation.
     const float16x4_t ac = vmul_f16(lhs.val[0], rhs.val[0]);
     const float16x4_t bd = vmul_f16(lhs.val[1], rhs.val[1]);
     const float16x4_t ad = vmul_f16(lhs.val[0], rhs.val[1]);
@@ -125,6 +130,17 @@ struct VectorizedComplexTypeInfo<Half, 4, true> {
     result.val[0] = vsub_f16(ac, bd);
     result.val[1] = vadd_f16(ad, bc);
     return result;
+#    else
+    // FMA-optimized code path.
+    float16x4x2_t result;
+    // ac - bd
+    result.val[0] =
+        vfms_f16(vmul_f16(lhs.val[0], rhs.val[0]), lhs.val[1], rhs.val[1]);
+    // ad + bc
+    result.val[1] =
+        vfma_f16(vmul_f16(lhs.val[0], rhs.val[1]), lhs.val[1], rhs.val[0]);
+    return result;
+#    endif
   }
 
   static inline auto Multiply(const float16x4x2_t& lhs, const float16x4_t& rhs)

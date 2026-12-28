@@ -11,7 +11,6 @@
 
 #if ISA_CPU_ARM_NEON
 
-#  include "radio_core/math/bitwise.h"
 #  include "radio_core/math/internal/math_neon.h"
 #  include "radio_core/math/uint4.h"
 
@@ -41,13 +40,8 @@ struct VectorizedFloatTypeInfo<float, 4, true> {
                           const float b,
                           const float c,
                           const float d) -> float32x4_t {
-    // NOTE: Can not trust order of function arguments in memory, so ensure they
-    // are loaded into a continuous memory chunk.
-    //
-    // TODO(sergey): Optimize this somehow, avoiding possible extra memory
-    // transfers.
-    const float values[4] = {a, b, c, d};
-    return Load(values);
+    return vsetq_lane_f32(
+        d, vsetq_lane_f32(c, vsetq_lane_f32(b, vdupq_n_f32(a), 1), 2), 3);
   }
 
   static inline auto Load(const float value) -> float32x4_t {

@@ -58,13 +58,15 @@ struct VectorizedFloatTypeInfo<Half, 8, true> {
                           const Half f,
                           const Half g,
                           const Half h) -> float16x8_t {
-    // NOTE: Can not trust order of function arguments in memory, so ensure they
-    // are loaded into a continuous memory chunk.
-    //
-    // TODO(sergey): Optimize this somehow, avoiding possible extra memory
-    // transfers.
-    const Half values[8] = {a, b, c, d, e, f, g, h};
-    return Load(values);
+    float16x8_t result = vdupq_n_f16(_Float16(a));
+    result = vsetq_lane_f16(_Float16(b), result, 1);
+    result = vsetq_lane_f16(_Float16(c), result, 2);
+    result = vsetq_lane_f16(_Float16(d), result, 3);
+    result = vsetq_lane_f16(_Float16(e), result, 4);
+    result = vsetq_lane_f16(_Float16(f), result, 5);
+    result = vsetq_lane_f16(_Float16(g), result, 6);
+    result = vsetq_lane_f16(_Float16(h), result, 7);
+    return result;
   }
 
   static inline auto Load(const Half value) -> float16x8_t {
@@ -187,6 +189,9 @@ struct VectorizedFloatTypeInfo<Half, 8, true> {
     // 1 / Log(10)
     static constexpr float kLog2ToLog10Fac = 0.43429448190325176f;
 
+    // TODO(sergey): Try to move multiplication to float domain.
+    // Internally vlogq_f16() converts half to float, multiplying those floats
+    // will potentially improve precision.
     return vmulq_n_f16(internal::neon::vlogq_f16(value), kLog2ToLog10Fac);
   }
 

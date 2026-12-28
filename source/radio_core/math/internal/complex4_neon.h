@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 // Implementation of 4-element single precision floating point complex values
-// values using Neon CPU instruction set.
+// using Neon CPU instruction set.
 
 #pragma once
 
@@ -40,13 +40,18 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
                           const Complex& b,
                           const Complex& c,
                           const Complex& d) -> float32x4x2_t {
-    // NOTE: Can not trust order of function arguments in memory, so ensure they
-    // are loaded into a continuous memory chunk.
-    //
-    // TODO(sergey): Optimize this somehow, avoiding possible extra memory
-    // transfers.
-    const Complex values[4] = {a, b, c, d};
-    return Load(values);
+    const float32x2_t ar = vld1_f32(&a.real);
+    const float32x2_t br = vld1_f32(&b.real);
+    const float32x2_t cr = vld1_f32(&c.real);
+    const float32x2_t dr = vld1_f32(&d.real);
+
+    const float32x2x2_t ab = vzip_f32(ar, br);
+    const float32x2x2_t cd = vzip_f32(cr, dr);
+
+    float32x4x2_t result;
+    result.val[0] = vcombine_f32(ab.val[0], cd.val[0]);
+    result.val[1] = vcombine_f32(ab.val[1], cd.val[1]);
+    return result;
   }
 
   static inline auto Load(const Complex& value) -> float32x4x2_t {
@@ -102,6 +107,8 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
 
   static inline auto Multiply(const float32x4x2_t& lhs,
                               const float32x4x2_t& rhs) -> float32x4x2_t {
+#  if 0
+    // Naive implementation.
     const float32x4_t ac = vmulq_f32(lhs.val[0], rhs.val[0]);
     const float32x4_t bd = vmulq_f32(lhs.val[1], rhs.val[1]);
     const float32x4_t ad = vmulq_f32(lhs.val[0], rhs.val[1]);
@@ -111,6 +118,17 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
     result.val[0] = vsubq_f32(ac, bd);
     result.val[1] = vaddq_f32(ad, bc);
     return result;
+#  else
+    // FMA-optimized code path.
+    float32x4x2_t result;
+    // ac - bd
+    result.val[0] =
+        vmlsq_f32(vmulq_f32(lhs.val[0], rhs.val[0]), lhs.val[1], rhs.val[1]);
+    // ad + bc
+    result.val[1] =
+        vmlaq_f32(vmulq_f32(lhs.val[0], rhs.val[1]), lhs.val[1], rhs.val[0]);
+    return result;
+#  endif
   }
 
   static inline auto Multiply(const float32x4x2_t& lhs, const float32x4_t& rhs)
@@ -123,6 +141,8 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
 
   static inline auto Divide(const float32x4x2_t& lhs, const float32x4x2_t& rhs)
       -> float32x4x2_t {
+#  if 0
+    // Naive implementation.
     const float32x4_t ac = vmulq_f32(lhs.val[0], rhs.val[0]);
     const float32x4_t bd = vmulq_f32(lhs.val[1], rhs.val[1]);
     const float32x4_t ad = vmulq_f32(lhs.val[0], rhs.val[1]);
@@ -137,6 +157,23 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
     result.val[0] = vmulq_f32(vaddq_f32(ac, bd), den_inv);
     result.val[1] = vmulq_f32(vsubq_f32(bc, ad), den_inv);
     return result;
+#  else
+    // FMA-optimized code path.
+    // den = c^2 + d^2.
+    const float32x4_t den =
+        vmlaq_f32(vmulq_f32(rhs.val[0], rhs.val[0]), rhs.val[1], rhs.val[1]);
+    const float32x4_t den_inv = internal::neon::vinvertq_f32(den);
+    // real numerator: ac + bd
+    const float32x4_t real_num =
+        vmlaq_f32(vmulq_f32(lhs.val[1], rhs.val[1]), lhs.val[0], rhs.val[0]);
+    // imag numerator: bc - ad
+    const float32x4_t imag_num =
+        vmlsq_f32(vmulq_f32(lhs.val[1], rhs.val[0]), lhs.val[0], rhs.val[1]);
+    RegisterType result;
+    result.val[0] = vmulq_f32(real_num, den_inv);
+    result.val[1] = vmulq_f32(imag_num, den_inv);
+    return result;
+#  endif
   }
 
   //////////////////////////////////////////////////////////////////////////////
@@ -212,12 +249,16 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
     // TODO(sergey): This actually seems to not have any advantage over naive
     // scalar implementation when measuring using a real world application.
     // Need to verify performance using a synthetic test.
+#  if ARCH_CPU_64_BITS
+    return Float4(vsqrtq_f32(NormImpl(value)));
+#  else
     const float32x4_t magnitude_sq = NormImpl(value);
     const float32x2_t low =
         internal::neon::vsqrt_f32(vget_low_f32(magnitude_sq));
     const float32x2_t high =
         internal::neon::vsqrt_f32(vget_high_f32(magnitude_sq));
     return Float4(vcombine_f32(low, high));
+#  endif
   }
 
   static inline auto FastAbs(const float32x4x2_t& value) -> Float4 {

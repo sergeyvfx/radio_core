@@ -109,6 +109,24 @@ struct VectorizedIntTypeInfo<uint16_t, 8, SpecializationMarker> {
   }
 
   //////////////////////////////////////////////////////////////////////////////
+  // Lane.
+
+  template <int Index>
+  static inline auto SetLane(const RegisterType& value,
+                             const uint16_t new_lane_value) -> RegisterType {
+    static_assert(Index >= 0);
+    static_assert(Index < kSize);
+
+    if constexpr (Index < 4) {
+      return {value[0].SetLane<Index>(new_lane_value), value[1]};
+    }
+
+    if constexpr (Index >= 4) {
+      return {value[0], value[1].SetLane<Index - 4>(new_lane_value)};
+    }
+  }
+
+  //////////////////////////////////////////////////////////////////////////////
   // Non-class functions.
 
   static inline auto Min(const RegisterType& a, const RegisterType& b)

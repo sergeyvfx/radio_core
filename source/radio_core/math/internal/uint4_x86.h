@@ -123,6 +123,14 @@ struct VectorizedIntTypeInfo<uint32_t, 4, true> {
 #  endif
   }
 
+  static inline auto ExtractLow(const __m128i& value) -> UInt2 {
+    return UInt2(Extract<0>(value), Extract<1>(value));
+  }
+
+  static inline auto ExtractHigh(const __m128i& value) -> UInt2 {
+    return UInt2(Extract<2>(value), Extract<3>(value));
+  }
+
   //////////////////////////////////////////////////////////////////////////////
   // Lane.
 

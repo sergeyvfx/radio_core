@@ -39,6 +39,9 @@ inline auto vinvsqrt_f32(const float32x2_t v) -> float32x2_t {
 #  if defined(__ARM_FEATURE_FP16_VECTOR_ARITHMETIC) &&                         \
       __ARM_FEATURE_FP16_VECTOR_ARITHMETIC
 
+// TODO(sergey): Look into RN steps.
+// It might be that they don't bring enough precision improvement.
+
 // Reciprocal of v, with higher precision than vrecpe_f16.
 inline auto vinvert_f16(const float16x4_t v) -> float16x4_t {
   float16x4_t reciprocal = vrecpe_f16(v);
@@ -80,7 +83,7 @@ inline auto vsqrt_f16(const float16x4_t v) -> float16x4_t {
 
 // Square root.
 inline auto vsqrtq_f16(const float16x8_t v) -> float16x8_t {
-  static float16x8_t zero = vmovq_n_f16(0);
+  const float16x8_t zero = vmovq_n_f16(0);
 
   const float16x8_t r = vinvertq_f16(vinvsqrtq_f16(v));
   const uint16x8_t mask = vceqq_f16(v, zero);
@@ -91,7 +94,7 @@ inline auto vsqrtq_f16(const float16x8_t v) -> float16x8_t {
 
 #  if ARCH_CPU_32_BITS
 
-// SImulation of intrinsics which are only available for 64bit platforms using
+// Simulation of intrinsics which are only available for 64bit platforms using
 // 32bit instructions.
 // Tested on BeagleBone Black board which uses AM335x CPU.
 
@@ -142,8 +145,14 @@ inline auto vreveseq_u32(const uint32x4_t v) -> uint32x4_t {
 
 // Reverse elements of the given vector.
 inline auto vreveseq_u16(const uint16x8_t v) -> uint16x8_t {
+#  if ARCH_CPU_64_BITS
   const uint16x8_t vec = vrev64q_u16(v);
   return vextq_u16(vec, vec, 4);
+#  else
+  const uint16x4_t lo = vrev64_u16(vget_high_u16(v));
+  const uint16x4_t hi = vrev64_u16(vget_low_u16(v));
+  return vcombine_u16(lo, hi);
+#  endif
 }
 
 // Reverse elements of the given vector.
@@ -184,7 +193,6 @@ const float32x4_t exp_tab[8] =
   vdupq_n_f32(0.00833693705499f),
   vdupq_n_f32(0.166665703058f),
   vdupq_n_f32(0.000195780929062f),
-
 };
 // Logarithm polynomial coefficients.
 const float32x4_t log_tab[8] =
@@ -224,12 +232,12 @@ inline float32x4_t vtaylor_polyq_f32(float32x4_t x, const float32x4_t coeffs[8])
 // @return The calculated exponent.
 inline float32x4_t vexpq_f32(float32x4_t x)
 {
-  static const float32x4_t CONST_LN2          = vdupq_n_f32(0.6931471805f); // ln(2)
-  static const float32x4_t CONST_INV_LN2      = vdupq_n_f32(1.4426950408f); // 1/ln(2)
-  static const float32x4_t CONST_INF          = vdupq_n_f32(std::numeric_limits<float>::infinity());
-  static const float32x4_t CONST_MAX_INPUT    = vdupq_n_f32(88.7f);
-  static const float32x4_t CONST_0            = vdupq_n_f32(0.f);
-  static const int32x4_t   CONST_NEGATIVE_126 = vdupq_n_s32(-126);
+  const float32x4_t CONST_LN2          = vdupq_n_f32(0.6931471805f); // ln(2)
+  const float32x4_t CONST_INV_LN2      = vdupq_n_f32(1.4426950408f); // 1/ln(2)
+  const float32x4_t CONST_INF          = vdupq_n_f32(std::numeric_limits<float>::infinity());
+  const float32x4_t CONST_MAX_INPUT    = vdupq_n_f32(88.7f);
+  const float32x4_t CONST_0            = vdupq_n_f32(0.f);
+  const int32x4_t   CONST_NEGATIVE_126 = vdupq_n_s32(-126);
 
   // Perform range reduction [-log(2),log(2)]
   int32x4_t   m   = vcvtq_s32_f32(vmulq_f32(x, CONST_INV_LN2));
@@ -286,8 +294,8 @@ inline float16x8_t vexpq_f16(float16x8_t x)
 // @return The calculated logarithm.
 inline auto vlogq_f32(float32x4_t x) -> float32x4_t
 {
-    static const int32x4_t   CONST_127 = vdupq_n_s32(127);           // 127
-    static const float32x4_t CONST_LN2 = vdupq_n_f32(0.6931471805f); // Log(2)
+    const int32x4_t   CONST_127 = vdupq_n_s32(127);           // 127
+    const float32x4_t CONST_LN2 = vdupq_n_f32(0.6931471805f); // Log(2)
 
     // Extract exponent
     int32x4_t   m   = vsubq_s32(vreinterpretq_s32_u32(vshrq_n_u32(vreinterpretq_u32_f32(x), 23)), CONST_127);
@@ -355,7 +363,7 @@ constexpr float c_cephes_FOPI = 1.27323954473516;  // 4 / M_PI
 
    Note also that when you compute sin(x), cos(x) is available at
    almost no extra price so both sin_ps and cos_ps make use of
-   sincos_ps..
+   sincos_ps.
   */
 inline void vsincosq_f32(float32x4_t x,
                          float32x4_t* ysin,

@@ -44,13 +44,15 @@ struct VectorizedIntTypeInfo<uint16_t, 8, true> {
                           const uint16_t f,
                           const uint16_t g,
                           const uint16_t h) -> RegisterType {
-    // NOTE: Can not trust order of function arguments in memory, so ensure they
-    // are loaded into a continuous memory chunk.
-    //
-    // TODO(sergey): Optimize this somehow, avoiding possible extra memory
-    // transfers.
-    const uint16_t values[8] = {a, b, c, d, e, f, g, h};
-    return Load(values);
+    uint16x8_t result = vdupq_n_u16(a);
+    result = vsetq_lane_u16(b, result, 1);
+    result = vsetq_lane_u16(c, result, 2);
+    result = vsetq_lane_u16(d, result, 3);
+    result = vsetq_lane_u16(e, result, 4);
+    result = vsetq_lane_u16(f, result, 5);
+    result = vsetq_lane_u16(g, result, 6);
+    result = vsetq_lane_u16(h, result, 7);
+    return result;
   }
 
   static inline auto Load(const uint16_t value) -> RegisterType {
@@ -94,6 +96,18 @@ struct VectorizedIntTypeInfo<uint16_t, 8, true> {
 
   static inline auto ExtractHigh(const uint16x8_t& value) -> UShort4 {
     return UShort4(vget_high_u16(value));
+  }
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Lane.
+
+  template <int Index>
+  static inline auto SetLane(const uint16x8_t& value,
+                             const uint16_t new_lane_value) -> uint16x8_t {
+    static_assert(Index >= 0);
+    static_assert(Index < kSize);
+
+    return vsetq_lane_u16(new_lane_value, value, Index);
   }
 
   //////////////////////////////////////////////////////////////////////////////

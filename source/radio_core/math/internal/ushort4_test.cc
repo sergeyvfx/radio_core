@@ -4,6 +4,7 @@
 
 #include "radio_core/math/ushort4.h"
 
+#include "radio_core/math/ushort2.h"
 #include "radio_core/unittest/test.h"
 
 namespace radio_core {
@@ -78,6 +79,24 @@ TEST(UShort4, Extract) {
   }
 }
 
+TEST(UShort4, ExtractLow) {
+  const UShort4 value = UShort4(2, 3, 4, 5);
+
+  const UShort2 low = value.ExtractLow();
+
+  EXPECT_EQ(low.Extract<0>(), 2);
+  EXPECT_EQ(low.Extract<1>(), 3);
+}
+
+TEST(UShort4, ExtractHigh) {
+  const UShort4 value = UShort4(2, 3, 4, 5);
+
+  const UShort2 low = value.ExtractHigh();
+
+  EXPECT_EQ(low.Extract<0>(), 4);
+  EXPECT_EQ(low.Extract<1>(), 5);
+}
+
 TEST(UShort4, ExtractXYZW) {
   {
     const UShort4 value = UShort4(2, 3, 4, 5);
@@ -86,6 +105,90 @@ TEST(UShort4, ExtractXYZW) {
     EXPECT_EQ(value.y(), 3);
     EXPECT_EQ(value.z(), 4);
     EXPECT_EQ(value.w(), 5);
+  }
+}
+
+TEST(UShort4, SetLane) {
+  {
+    const UShort4 value = UShort4(2, 3, 4, 5);
+    const UShort4 new_value = value.SetLane<0>(9);
+
+    EXPECT_EQ(new_value.Extract<0>(), 9);
+    EXPECT_EQ(new_value.Extract<1>(), 3);
+    EXPECT_EQ(new_value.Extract<2>(), 4);
+    EXPECT_EQ(new_value.Extract<3>(), 5);
+  }
+
+  {
+    const UShort4 value = UShort4(2, 3, 4, 5);
+    const UShort4 new_value = value.SetLane<1>(9);
+
+    EXPECT_EQ(new_value.Extract<0>(), 2);
+    EXPECT_EQ(new_value.Extract<1>(), 9);
+    EXPECT_EQ(new_value.Extract<2>(), 4);
+    EXPECT_EQ(new_value.Extract<3>(), 5);
+  }
+
+  {
+    const UShort4 value = UShort4(2, 3, 4, 5);
+    const UShort4 new_value = value.SetLane<2>(9);
+
+    EXPECT_EQ(new_value.Extract<0>(), 2);
+    EXPECT_EQ(new_value.Extract<1>(), 3);
+    EXPECT_EQ(new_value.Extract<2>(), 9);
+    EXPECT_EQ(new_value.Extract<3>(), 5);
+  }
+
+  {
+    const UShort4 value = UShort4(2, 3, 4, 5);
+    const UShort4 new_value = value.SetLane<3>(9);
+
+    EXPECT_EQ(new_value.Extract<0>(), 2);
+    EXPECT_EQ(new_value.Extract<1>(), 3);
+    EXPECT_EQ(new_value.Extract<2>(), 4);
+    EXPECT_EQ(new_value.Extract<3>(), 9);
+  }
+}
+
+TEST(UShort4, SetLaneXYZW) {
+  {
+    UShort4 value = UShort4(2, 3, 4, 5);
+    value.x(9);
+
+    EXPECT_EQ(value.Extract<0>(), 9);
+    EXPECT_EQ(value.Extract<1>(), 3);
+    EXPECT_EQ(value.Extract<2>(), 4);
+    EXPECT_EQ(value.Extract<3>(), 5);
+  }
+
+  {
+    UShort4 value = UShort4(2, 3, 4, 5);
+    value.y(9);
+
+    EXPECT_EQ(value.Extract<0>(), 2);
+    EXPECT_EQ(value.Extract<1>(), 9);
+    EXPECT_EQ(value.Extract<2>(), 4);
+    EXPECT_EQ(value.Extract<3>(), 5);
+  }
+
+  {
+    UShort4 value = UShort4(2, 3, 4, 5);
+    value.z(9);
+
+    EXPECT_EQ(value.Extract<0>(), 2);
+    EXPECT_EQ(value.Extract<1>(), 3);
+    EXPECT_EQ(value.Extract<2>(), 9);
+    EXPECT_EQ(value.Extract<3>(), 5);
+  }
+
+  {
+    UShort4 value = UShort4(2, 3, 4, 5);
+    value.w(9);
+
+    EXPECT_EQ(value.Extract<0>(), 2);
+    EXPECT_EQ(value.Extract<1>(), 3);
+    EXPECT_EQ(value.Extract<2>(), 4);
+    EXPECT_EQ(value.Extract<3>(), 9);
   }
 }
 

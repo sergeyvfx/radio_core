@@ -38,13 +38,11 @@ struct VectorizedIntTypeInfo<uint16_t, 4, true> {
                           const uint16_t b,
                           const uint16_t c,
                           const uint16_t d) -> uint16x4_t {
-    // NOTE: Can not trust order of function arguments in memory, so ensure they
-    // are loaded into a continuous memory chunk.
-    //
-    // TODO(sergey): Optimize this somehow, avoiding possible extra memory
-    // transfers.
-    const uint16_t values[4] = {a, b, c, d};
-    return Load(values);
+    uint16x4_t result = vdup_n_u16(a);
+    result = vset_lane_u16(b, result, 1);
+    result = vset_lane_u16(c, result, 2);
+    result = vset_lane_u16(d, result, 3);
+    return result;
   }
 
   static inline auto Load(const uint16_t value) -> uint16x4_t {
@@ -77,6 +75,26 @@ struct VectorizedIntTypeInfo<uint16_t, 4, true> {
     return vget_lane_u16(value, Index);
   }
 
+  static inline auto ExtractLow(const uint16x4_t& value) -> UShort2 {
+    return UShort2(Extract<0>(value), Extract<1>(value));
+  }
+
+  static inline auto ExtractHigh(const uint16x4_t& value) -> UShort2 {
+    return UShort2(Extract<2>(value), Extract<3>(value));
+  }
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Lane.
+
+  template <int Index>
+  static inline auto SetLane(const uint16x4_t& value,
+                             const uint16_t new_lane_value) -> uint16x4_t {
+    static_assert(Index >= 0);
+    static_assert(Index < kSize);
+
+    return vset_lane_u16(new_lane_value, value, Index);
+  }
+
   //////////////////////////////////////////////////////////////////////////////
   // Non-class functions.
 
@@ -90,7 +108,7 @@ struct VectorizedIntTypeInfo<uint16_t, 4, true> {
     return vmax_u16(a, b);
   }
 
-  static inline auto HorizontalMax(const uint16x4_t& value) -> float {
+  static inline auto HorizontalMax(const uint16x4_t& value) -> uint16_t {
 #  if ARCH_CPU_64_BITS
     return vmaxv_u16(value);
 #  else

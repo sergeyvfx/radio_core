@@ -148,6 +148,120 @@ TEST(UShort8, ExtractHigh) {
   EXPECT_EQ(low.Extract<3>(), 9);
 }
 
+TEST(UShort8, SetLane) {
+  {
+    const UShort8 value = UShort8(2, 3, 4, 5, 6, 7, 8, 9);
+    const UShort8 new_value = value.SetLane<0>(99);
+
+    EXPECT_EQ(new_value.Extract<0>(), 99);
+    EXPECT_EQ(new_value.Extract<1>(), 3);
+    EXPECT_EQ(new_value.Extract<2>(), 4);
+    EXPECT_EQ(new_value.Extract<3>(), 5);
+    EXPECT_EQ(new_value.Extract<4>(), 6);
+    EXPECT_EQ(new_value.Extract<5>(), 7);
+    EXPECT_EQ(new_value.Extract<6>(), 8);
+    EXPECT_EQ(new_value.Extract<7>(), 9);
+  }
+
+  {
+    const UShort8 value = UShort8(2, 3, 4, 5, 6, 7, 8, 9);
+    const UShort8 new_value = value.SetLane<1>(99);
+
+    EXPECT_EQ(new_value.Extract<0>(), 2);
+    EXPECT_EQ(new_value.Extract<1>(), 99);
+    EXPECT_EQ(new_value.Extract<2>(), 4);
+    EXPECT_EQ(new_value.Extract<3>(), 5);
+    EXPECT_EQ(new_value.Extract<4>(), 6);
+    EXPECT_EQ(new_value.Extract<5>(), 7);
+    EXPECT_EQ(new_value.Extract<6>(), 8);
+    EXPECT_EQ(new_value.Extract<7>(), 9);
+  }
+
+  {
+    const UShort8 value = UShort8(2, 3, 4, 5, 6, 7, 8, 9);
+    const UShort8 new_value = value.SetLane<2>(99);
+
+    EXPECT_EQ(new_value.Extract<0>(), 2);
+    EXPECT_EQ(new_value.Extract<1>(), 3);
+    EXPECT_EQ(new_value.Extract<2>(), 99);
+    EXPECT_EQ(new_value.Extract<3>(), 5);
+    EXPECT_EQ(new_value.Extract<4>(), 6);
+    EXPECT_EQ(new_value.Extract<5>(), 7);
+    EXPECT_EQ(new_value.Extract<6>(), 8);
+    EXPECT_EQ(new_value.Extract<7>(), 9);
+  }
+
+  {
+    const UShort8 value = UShort8(2, 3, 4, 5, 6, 7, 8, 9);
+    const UShort8 new_value = value.SetLane<3>(99);
+
+    EXPECT_EQ(new_value.Extract<0>(), 2);
+    EXPECT_EQ(new_value.Extract<1>(), 3);
+    EXPECT_EQ(new_value.Extract<2>(), 4);
+    EXPECT_EQ(new_value.Extract<3>(), 99);
+    EXPECT_EQ(new_value.Extract<4>(), 6);
+    EXPECT_EQ(new_value.Extract<5>(), 7);
+    EXPECT_EQ(new_value.Extract<6>(), 8);
+    EXPECT_EQ(new_value.Extract<7>(), 9);
+  }
+
+  {
+    const UShort8 value = UShort8(2, 3, 4, 5, 6, 7, 8, 9);
+    const UShort8 new_value = value.SetLane<4>(99);
+
+    EXPECT_EQ(new_value.Extract<0>(), 2);
+    EXPECT_EQ(new_value.Extract<1>(), 3);
+    EXPECT_EQ(new_value.Extract<2>(), 4);
+    EXPECT_EQ(new_value.Extract<3>(), 5);
+    EXPECT_EQ(new_value.Extract<4>(), 99);
+    EXPECT_EQ(new_value.Extract<5>(), 7);
+    EXPECT_EQ(new_value.Extract<6>(), 8);
+    EXPECT_EQ(new_value.Extract<7>(), 9);
+  }
+
+  {
+    const UShort8 value = UShort8(2, 3, 4, 5, 6, 7, 8, 9);
+    const UShort8 new_value = value.SetLane<5>(99);
+
+    EXPECT_EQ(new_value.Extract<0>(), 2);
+    EXPECT_EQ(new_value.Extract<1>(), 3);
+    EXPECT_EQ(new_value.Extract<2>(), 4);
+    EXPECT_EQ(new_value.Extract<3>(), 5);
+    EXPECT_EQ(new_value.Extract<4>(), 6);
+    EXPECT_EQ(new_value.Extract<5>(), 99);
+    EXPECT_EQ(new_value.Extract<6>(), 8);
+    EXPECT_EQ(new_value.Extract<7>(), 9);
+  }
+
+  {
+    const UShort8 value = UShort8(2, 3, 4, 5, 6, 7, 8, 9);
+    const UShort8 new_value = value.SetLane<6>(99);
+
+    EXPECT_EQ(new_value.Extract<0>(), 2);
+    EXPECT_EQ(new_value.Extract<1>(), 3);
+    EXPECT_EQ(new_value.Extract<2>(), 4);
+    EXPECT_EQ(new_value.Extract<3>(), 5);
+    EXPECT_EQ(new_value.Extract<4>(), 6);
+    EXPECT_EQ(new_value.Extract<5>(), 7);
+    EXPECT_EQ(new_value.Extract<6>(), 99);
+    EXPECT_EQ(new_value.Extract<7>(), 9);
+  }
+
+  {
+    const UShort8 value = UShort8(2, 3, 4, 5, 6, 7, 8, 9);
+    const UShort8 new_value = value.SetLane<7>(99);
+
+    EXPECT_EQ(new_value.Extract<0>(), 2);
+    EXPECT_EQ(new_value.Extract<1>(), 3);
+    EXPECT_EQ(new_value.Extract<2>(), 4);
+    EXPECT_EQ(new_value.Extract<3>(), 5);
+    EXPECT_EQ(new_value.Extract<4>(), 6);
+    EXPECT_EQ(new_value.Extract<5>(), 7);
+    EXPECT_EQ(new_value.Extract<6>(), 8);
+    EXPECT_EQ(new_value.Extract<7>(), 99);
+  }
+}
+
 TEST(UShort8, Min) {
   {
     const UShort8 result = Min(UShort8(12, 13, 14, 15, 16, 17, 18, 19),

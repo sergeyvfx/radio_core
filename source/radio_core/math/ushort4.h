@@ -11,6 +11,9 @@
 #include "radio_core/math/internal/vectorized_int_scalar.h"
 #include "radio_core/math/vectorized_int_type.h"
 
+// Types for extracting lower and upper parts, and constructing from 2 parts.
+#include "radio_core/math/ushort2.h"
+
 #include "radio_core/math/internal/ushort4_neon.h"
 
 namespace radio_core {

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-// Implementation of 4-element single precision floating point values using Neon
+// Implementation of 4-element half precision floating point values using Neon
 // CPU instruction set.
 
 #pragma once
@@ -55,13 +55,11 @@ struct VectorizedFloatTypeInfo<Half, 4, true> {
                           const Half b,
                           const Half c,
                           const Half d) -> float16x4_t {
-    // NOTE: Can not trust order of function arguments in memory, so ensure they
-    // are loaded into a continuous memory chunk.
-    //
-    // TODO(sergey): Optimize this somehow, avoiding possible extra memory
-    // transfers.
-    const Half values[4] = {a, b, c, d};
-    return Load(values);
+    float16x4_t result = vdup_n_f16(_Float16(a));
+    result = vset_lane_f16(_Float16(b), result, 1);
+    result = vset_lane_f16(_Float16(c), result, 2);
+    result = vset_lane_f16(_Float16(d), result, 3);
+    return result;
   }
 
   static inline auto Load(const Half value) -> float16x4_t {
