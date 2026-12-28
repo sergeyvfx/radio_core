@@ -76,6 +76,17 @@ inline auto vinvsqrtq_f16(const float16x8_t v) -> float16x8_t {
   return r;
 }
 
+#  endif
+
+#  if ARCH_CPU_32_BITS
+
+// Simulation of intrinsics which are only available for 64bit platforms using
+// 32bit instructions.
+// Tested on BeagleBone Black board which uses AM335x CPU.
+
+#    if defined(__ARM_FEATURE_FP16_VECTOR_ARITHMETIC) &&                       \
+        __ARM_FEATURE_FP16_VECTOR_ARITHMETIC
+
 // Square root.
 inline auto vsqrt_f16(const float16x4_t v) -> float16x4_t {
   return vinvert_f16(vinvsqrt_f16(v));
@@ -90,13 +101,7 @@ inline auto vsqrtq_f16(const float16x8_t v) -> float16x8_t {
   return vbslq_f16(mask, zero, r);
 }
 
-#  endif
-
-#  if ARCH_CPU_32_BITS
-
-// Simulation of intrinsics which are only available for 64bit platforms using
-// 32bit instructions.
-// Tested on BeagleBone Black board which uses AM335x CPU.
+#    endif
 
 inline auto vdivq_f32(const float32x4_t a, const float32x4_t b) -> float32x4_t {
   const float32x4_t reciprocal = internal::neon::vinvertq_f32(b);
@@ -117,6 +122,12 @@ inline auto vsqrt_f32(const float32x2_t v) -> float32x2_t {
 using ::vaddvq_f32;
 using ::vdivq_f32;
 using ::vsqrt_f32;
+
+#    if defined(__ARM_FEATURE_FP16_VECTOR_ARITHMETIC) &&                       \
+        __ARM_FEATURE_FP16_VECTOR_ARITHMETIC
+using ::vsqrt_f16;
+using ::vsqrtq_f16;
+#    endif
 #  endif
 
 // Reverse elements of the given vector.
