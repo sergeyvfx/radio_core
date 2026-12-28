@@ -291,14 +291,23 @@ inline auto FastArcTan2(const T& y, const T& x) -> T {
   // TODO(sergey): Find a way to ensure that possible double-to-float narrowing
   // happens at compile time. Ideally, would even make this constexpr.
 
-  const T pi(constants::pi);
+  const T abs_x = Abs(x);
+  const T abs_y = Abs(y) + T(1e-10);  // kludge to prevent 0/0 condition
 
-  T abs_y = Abs(y) + T(1e-10);  // kludge to prevent 0/0 condition
-  T r = (x - CopySign(abs_y, x)) / (abs_y + Abs(x));
-  T angle = pi / T(2) - CopySign(pi / T(4), x);
+  const T r = (x - CopySign(abs_y, x)) / (abs_y + abs_x);
+  const T angle = T(constants::pi / 2) - CopySign(T(constants::pi / 4), x);
 
-  angle += (T(0.1963) * r * r - T(0.9817)) * r;
-  return CopySign(angle, y);
+  // Naive code:
+  //
+  //   angle += (T(0.1963) * r * r - T(0.9817)) * r;
+  //
+  // Evaluated with FMA instructions:
+  //   t = 0.1963 * r;
+  //   angle += r * (r * t - 0.9817)
+  const T t = r * T(0.1963f);
+  const T angle_corr = MultiplyAdd(angle, r, MultiplyAdd(T(-0.9817f), r, t));
+
+  return CopySign(angle_corr, y);
 }
 
 // Fast version of Pow(base, exp) which works for integer values.

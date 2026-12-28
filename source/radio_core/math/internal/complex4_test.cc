@@ -449,20 +449,39 @@ TEST(Complex4, MultiplyAdd) {
 }
 
 TEST(Complex4, FastArg) {
-  const Complex4 a(Complex(1.0f, 0.0f),
-                   Complex(0.0f, 1.0f),
-                   Complex(-3.0f, 2.0f),
-                   Complex(3.0f, -2.0f));
+  {
+    const Complex4 a(Complex(1.0f, 0.0f),
+                     Complex(0.0f, 1.0f),
+                     Complex(-3.0f, 2.0f),
+                     Complex(3.0f, -2.0f));
 
-  const Float4 arg4 = FastArg(a);
+    const Float4 arg4 = FastArg(a);
 
-  float arg_values[4];
-  arg4.Store(arg_values);
+    float arg_values[4];
+    arg4.Store(arg_values);
 
-  EXPECT_NEAR(arg_values[0], 0.0f, 0.005f);
-  EXPECT_NEAR(arg_values[1], 1.57079637f, 0.005f);
-  EXPECT_NEAR(arg_values[2], 2.55359006f, 0.005f);
-  EXPECT_NEAR(arg_values[3], -0.58800262f, 0.005f);
+    EXPECT_NEAR(arg_values[0], 0.0f, 0.005f);
+    EXPECT_NEAR(arg_values[1], 1.57079637f, 0.005f);
+    EXPECT_NEAR(arg_values[2], 2.55359006f, 0.005f);
+    EXPECT_NEAR(arg_values[3], -0.58800262f, 0.005f);
+  }
+
+  {
+    const Complex4 a(Complex(-3.0f, -2.0f),
+                     Complex(-1.0f, -1.0f),
+                     Complex(-2.0f, -3.0f),
+                     Complex(2.0f, -3.0f));
+
+    const Float4 arg4 = FastArg(a);
+
+    float arg_values[4];
+    arg4.Store(arg_values);
+
+    EXPECT_NEAR(arg_values[0], -2.55359006f, 0.005f);
+    EXPECT_NEAR(arg_values[1], -2.35619449f, 0.005f);
+    EXPECT_NEAR(arg_values[2], -2.15879893f, 0.005f);
+    EXPECT_NEAR(arg_values[3], -0.98279372f, 0.005f);
+  }
 }
 
 TEST(Complex4, Conj) {

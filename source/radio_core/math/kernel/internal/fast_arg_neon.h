@@ -38,24 +38,48 @@ struct Kernel<float, true> {
 
     const size_t num_samples = samples.size();
 
-    // TODO(sergey): On Apple M2 and clang-1403.0.22.14.1 the vectorized code
-    // is 10% slower than the naive implementation.
-    // Using multiple register to perform calculation does not seem to help.
-#  if 0
     const Complex* __restrict samples_ptr = samples.data();
     float* __restrict arg_ptr = arg.data();
 
     const Complex* samples_begin = samples_ptr;
     const Complex* samples_end = samples_ptr + num_samples;
 
-    // Handle 4 elements at a time.
+    // Handle 16 elements at a time.
+    // Accumulate into multiple registers, which more fully utilizes the
+    // available resources.
     {
-      const size_t num_samples_aligned = num_samples & ~size_t(3);
+      const size_t num_samples_aligned = num_samples & ~size_t(15);
       const Complex* aligned_samples_end = samples_begin + num_samples_aligned;
 
       while (samples_ptr < aligned_samples_end) {
         // TODO(sergey): Investigate prefetching.
 
+        const Complex4 samples0(samples_ptr);
+        const Complex4 samples1(samples_ptr + 4);
+        const Complex4 samples2(samples_ptr + 8);
+        const Complex4 samples3(samples_ptr + 12);
+
+        const Float4 abs0 = FastArg(samples0);
+        const Float4 abs1 = FastArg(samples1);
+        const Float4 abs2 = FastArg(samples2);
+        const Float4 abs3 = FastArg(samples3);
+
+        abs0.Store(arg_ptr);
+        abs1.Store(arg_ptr + 4);
+        abs2.Store(arg_ptr + 8);
+        abs3.Store(arg_ptr + 12);
+
+        samples_ptr += 16;
+        arg_ptr += 16;
+      }
+    }
+
+    // Handle up to 15 elements 4 elements at a time.
+    {
+      const size_t num_samples_aligned = num_samples & ~size_t(3);
+      const Complex* aligned_samples_end = samples_begin + num_samples_aligned;
+
+      while (samples_ptr < aligned_samples_end) {
         const Complex4 samples4(samples_ptr);
         const Float4 abs4 = FastArg(samples4);
 
@@ -66,19 +90,13 @@ struct Kernel<float, true> {
       }
     }
 
-    // Handle the remaining tail.
+    // Handle up to 3 remaining elements.
     while (samples_ptr < samples_end) {
       *arg_ptr = FastArg(*samples_ptr);
 
       ++samples_ptr;
       ++arg_ptr;
     }
-#  else
-    for (size_t i = 0; i < num_samples; ++i) {
-      arg[i] = FastArg(samples[i]);
-    }
-
-#  endif
 
     return arg.subspan(0, num_samples);
   }
