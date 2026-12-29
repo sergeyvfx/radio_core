@@ -182,7 +182,15 @@ struct VectorizedFloatTypeInfo<float, 4, true> {
   }
 
   static inline auto SquaredNorm(const __m128& value) -> float {
+#  if ISA_CPU_X86_SSE4_1
+    // _mm_dp_ps has quite high latency, but overall should bring performance
+    // improvement.
+    // TODO(sergey): Double-check the performance.
+    const __m128 result = _mm_dp_ps(value, value, 0xff);
+    return _mm_cvtss_f32(result);
+#  else
     return HorizontalSum(Multiply(value, value));
+#  endif
   }
 
   static inline auto Norm(const __m128& value) -> float {
@@ -217,8 +225,7 @@ struct VectorizedFloatTypeInfo<float, 4, true> {
   static inline auto Select(const MaskType& mask,
                             const __m128& source1,
                             const __m128& source2) -> __m128 {
-    const __m128 mask_m128 =
-        _mm_loadu_ps(reinterpret_cast<const float*>(&mask));
+    const __m128 mask_m128 = _mm_castsi128_ps(mask.GetRegister());
     const __m128 bits_from_source1 = _mm_and_ps(mask_m128, source1);
     const __m128 bits_from_source2 = _mm_andnot_ps(mask_m128, source2);
     return _mm_or_ps(bits_from_source1, bits_from_source2);

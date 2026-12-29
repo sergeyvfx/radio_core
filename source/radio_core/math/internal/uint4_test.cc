@@ -233,6 +233,15 @@ TEST(UInt4, Min) {
     EXPECT_EQ(result.Extract<2>(), 14);
     EXPECT_EQ(result.Extract<3>(), 4);
   }
+
+  {
+    const UInt4 result =
+        Min(UInt4(0x80000000u, 5, 6, 7), UInt4(10, 20, 30, 40));
+    EXPECT_EQ(result.Extract<0>(), 10);
+    EXPECT_EQ(result.Extract<1>(), 5);
+    EXPECT_EQ(result.Extract<2>(), 6);
+    EXPECT_EQ(result.Extract<3>(), 7);
+  }
 }
 
 TEST(UInt4, Max) {
@@ -275,6 +284,15 @@ TEST(UInt4, Max) {
     EXPECT_EQ(result.Extract<2>(), 104);
     EXPECT_EQ(result.Extract<3>(), 108);
   }
+
+  {
+    const UInt4 result =
+        Max(UInt4(0x80000000u, 5, 6, 7), UInt4(10, 20, 30, 40));
+    EXPECT_EQ(result.Extract<0>(), 0x80000000u);
+    EXPECT_EQ(result.Extract<1>(), 20);
+    EXPECT_EQ(result.Extract<2>(), 30);
+    EXPECT_EQ(result.Extract<3>(), 40);
+  }
 }
 
 TEST(UInt4, HorizontalMax) {
@@ -282,6 +300,7 @@ TEST(UInt4, HorizontalMax) {
   EXPECT_EQ(HorizontalMax(UInt4(2, 11, 4, 3)), 11);
   EXPECT_EQ(HorizontalMax(UInt4(2, 1, 14, 3)), 14);
   EXPECT_EQ(HorizontalMax(UInt4(2, 1, 4, 13)), 13);
+  EXPECT_EQ(HorizontalMax(UInt4(0x80000000u, 1, 2, 3)), 0x80000000u);
 }
 
 TEST(UInt4, Select) {

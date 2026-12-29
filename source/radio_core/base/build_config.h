@@ -494,6 +494,10 @@
 // FMA.
 #  if defined(__FMA__) && _TL_BUILD_CONFIG_CAN_USE(__FMA__)
 #    define ISA_CPU_X86_FMA 1
+#  elif COMPILER_MSVC && ISA_CPU_X86_AVX2
+// NOTE: MSVC does not define __FMA__, so rely on the presence of
+// ISA_CPU_X86_AVX2.
+#    define ISA_CPU_X86_FMA 1
 #  else
 #    define ISA_CPU_X86_FMA 0
 #  endif

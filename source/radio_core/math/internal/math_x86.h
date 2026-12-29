@@ -23,10 +23,34 @@ inline auto MultiplyAdd(const __m128& a, const __m128& b, const __m128& c)
 #  endif
 }
 
+// Multiply-subtract:
+//   RESULT[i] = a[i] - (b[i] * c[i]) for i = 0 to N
+inline auto MultiplySub(const __m128& a, const __m128& b, const __m128& c)
+    -> __m128 {
+#  if ISA_CPU_X86_FMA
+  return _mm_fnmadd_ps(b, c, a);
+#  else
+  return _mm_sub_ps(a, _mm_mul_ps(b, c));
+#  endif
+}
+
+// Per-element reciprocal:
+//   RESULT[i] = 1 / value[i] for i = 0 to N
+inline auto Reciprocal(const __m128& value) -> __m128 {
+  __m128 r = _mm_rcp_ps(value);
+#  if ISA_CPU_X86_FMA
+  r = _mm_mul_ps(r, _mm_fnmadd_ps(value, r, _mm_set1_ps(2.0f)));
+#  else
+  r = _mm_mul_ps(r, _mm_sub_ps(_mm_set1_ps(2.0f), _mm_mul_ps(value, r)));
+#  endif
+  return r;
+}
+
 // Sum of all elements:
 //  RESULT = a[0] + a[1] + a[2] + a[3]
 inline auto HorizontalSum(const __m128& value) -> float {
 #  if ISA_CPU_X86_SSE3
+  // TODO(sergey): Double-check the performance.
   const __m128 xx = _mm_hadd_ps(value, value);
   return _mm_cvtss_f32(_mm_hadd_ps(xx, xx));
 #  else
@@ -49,6 +73,8 @@ inline auto CalculatePolynom(const __m128& x,
                              const float c5,
                              const float c6,
                              const float c7) -> __m128 {
+#  if 0
+  // Reference implementation.
   __m128 result = _mm_set1_ps(c7);
 
   result = MultiplyAdd(_mm_set1_ps(c6), result, x);
@@ -60,6 +86,22 @@ inline auto CalculatePolynom(const __m128& x,
   result = MultiplyAdd(_mm_set1_ps(c0), result, x);
 
   return result;
+#  else
+  // Estrin's scheme with fewer dependencies.
+  const __m128 A =
+      MultiplyAdd(_mm_set1_ps(c0), _mm_set1_ps(c1), x);  // c0 + c1*x
+  const __m128 B =
+      MultiplyAdd(_mm_set1_ps(c2), _mm_set1_ps(c3), x);  // c2 + c3*x
+  const __m128 C =
+      MultiplyAdd(_mm_set1_ps(c4), _mm_set1_ps(c5), x);  // c4 + c5*x
+  const __m128 D =
+      MultiplyAdd(_mm_set1_ps(c6), _mm_set1_ps(c7), x);  // c6 + c7*x
+  const __m128 x2 = _mm_mul_ps(x, x);
+  const __m128 x4 = _mm_mul_ps(x2, x2);
+  const __m128 E = MultiplyAdd(A, B, x2);  // c0 + c1*x + c2*x^2 + c3*x^3
+  const __m128 F = MultiplyAdd(C, D, x2);  // c4 + c5*x + c6*x^2 + c7*x^3
+  return MultiplyAdd(E, F, x4);            // c0 + c1*x + ... + c7*x^7
+#  endif
 }
 
 // Approximate per-element element base-2 logarithm.
@@ -131,6 +173,7 @@ inline auto ApproximateLog2(__m128 x) -> __m128 {
 
 const __m128 _ps_1 = _mm_set1_ps(1.0f);
 const __m128 _ps_0p5 = _mm_set1_ps(0.5f);
+const __m128 _ps_minus_0p5 = _mm_set1_ps(-0.5f);
 
 const __m128 _ps_sign_mask = _mm_castsi128_ps(_mm_set1_epi32(0x80000000));
 const __m128 _ps_inv_sign_mask = _mm_castsi128_ps(_mm_set1_epi32(~0x80000000));
@@ -171,34 +214,35 @@ inline __m128 exp_ps(__m128 x) {
   emm0 = _mm_cvttps_epi32(fx);
   tmp = _mm_cvtepi32_ps(emm0);
   /* if greater, substract 1 */
-  __m128 mask = _mm_cmpgt_ps(tmp, fx);
-  mask = _mm_and_ps(mask, one);
+  __m128 cmp = _mm_cmpgt_ps(tmp, fx);
+  __m128i mask_i = _mm_and_si128(_mm_castps_si128(cmp), _pi32_1);
+  __m128 mask = _mm_and_ps(cmp, one);
   fx = _mm_sub_ps(tmp, mask);
 
-  tmp = _mm_mul_ps(fx, _ps_cephes_exp_C1);
-  __m128 z = _mm_mul_ps(fx, _ps_cephes_exp_C2);
-  x = _mm_sub_ps(x, tmp);
-  x = _mm_sub_ps(x, z);
+  /* g = x - n*log(2), using fused operations where available. */
+  x = MultiplySub(x, fx, _ps_cephes_exp_C1);
+  x = MultiplySub(x, fx, _ps_cephes_exp_C2);
 
-  z = _mm_mul_ps(x, x);
-
-  __m128 y = _ps_cephes_exp_p0;
-  y = _mm_mul_ps(y, x);
-  y = _mm_add_ps(y, _ps_cephes_exp_p1);
-  y = _mm_mul_ps(y, x);
-  y = _mm_add_ps(y, _ps_cephes_exp_p2);
-  y = _mm_mul_ps(y, x);
-  y = _mm_add_ps(y, _ps_cephes_exp_p3);
-  y = _mm_mul_ps(y, x);
-  y = _mm_add_ps(y, _ps_cephes_exp_p4);
-  y = _mm_mul_ps(y, x);
-  y = _mm_add_ps(y, _ps_cephes_exp_p5);
-  y = _mm_mul_ps(y, z);
-  y = _mm_add_ps(y, x);
-  y = _mm_add_ps(y, one);
+  // Evaluate the degree-7 polynomial with Estrin's scheme:
+  //   1 + x + p5*x^2 + p4*x^3 + p3*x^4 + p2*x^5 + p1*x^6 + p0*x^7
+  //
+  // Estrin's scheme keeps the dependency chain ~3 steps deep instead of the
+  // ~7 steps of Horner's scheme, at the cost of two extra multiplications.
+  const __m128 A = _mm_add_ps(one, x);  // 1 + x
+  const __m128 B =
+      MultiplyAdd(_ps_cephes_exp_p5, _ps_cephes_exp_p4, x);  // p5 + p4*x
+  const __m128 C =
+      MultiplyAdd(_ps_cephes_exp_p3, _ps_cephes_exp_p2, x);  // p3 + p2*x
+  const __m128 D =
+      MultiplyAdd(_ps_cephes_exp_p1, _ps_cephes_exp_p0, x);  // p1 + p0*x
+  const __m128 x2 = _mm_mul_ps(x, x);
+  const __m128 x4 = _mm_mul_ps(x2, x2);
+  const __m128 E = MultiplyAdd(A, B, x2);  // 1 + x + p5*x^2 + p4*x^3
+  const __m128 F = MultiplyAdd(C, D, x2);  // p3 + p2*x + p1*x^2 + p0*x^3
+  __m128 y = MultiplyAdd(E, F, x4);        // full polynomial
 
   /* build 2^n */
-  emm0 = _mm_cvttps_epi32(fx);
+  emm0 = _mm_sub_epi32(emm0, mask_i);
   emm0 = _mm_add_epi32(emm0, _pi32_0x7f);
   emm0 = _mm_slli_epi32(emm0, 23);
   __m128 pow2n = _mm_castsi128_ps(emm0);
@@ -253,15 +297,9 @@ inline void sincos_ps(__m128 x, __m128* s, __m128* c) {
 
   /* The magic pass: "Extended precision modular arithmetic"
      x = ((x - y * DP1) - y * DP2) - y * DP3; */
-  xmm1 = _ps_minus_cephes_DP1;
-  xmm2 = _ps_minus_cephes_DP2;
-  xmm3 = _ps_minus_cephes_DP3;
-  xmm1 = _mm_mul_ps(y, xmm1);
-  xmm2 = _mm_mul_ps(y, xmm2);
-  xmm3 = _mm_mul_ps(y, xmm3);
-  x = _mm_add_ps(x, xmm1);
-  x = _mm_add_ps(x, xmm2);
-  x = _mm_add_ps(x, xmm3);
+  x = MultiplyAdd(x, y, _ps_minus_cephes_DP1);
+  x = MultiplyAdd(x, y, _ps_minus_cephes_DP2);
+  x = MultiplyAdd(x, y, _ps_minus_cephes_DP3);
 
   emm4 = _mm_sub_epi32(emm4, _pi32_2);
   emm4 = _mm_andnot_si128(emm4, _pi32_4);
@@ -272,28 +310,17 @@ inline void sincos_ps(__m128 x, __m128* s, __m128* c) {
 
   /* Evaluate the first polynom  (0 <= x <= Pi/4) */
   __m128 z = _mm_mul_ps(x, x);
-  y = _ps_coscof_p0;
-
-  y = _mm_mul_ps(y, z);
-  y = _mm_add_ps(y, _ps_coscof_p1);
-  y = _mm_mul_ps(y, z);
-  y = _mm_add_ps(y, _ps_coscof_p2);
-  y = _mm_mul_ps(y, z);
-  y = _mm_mul_ps(y, z);
-  __m128 tmp = _mm_mul_ps(z, _ps_0p5);
-  y = _mm_sub_ps(y, tmp);
-  y = _mm_add_ps(y, _ps_1);
+  y = MultiplyAdd(_ps_coscof_p1, _ps_coscof_p0, z);
+  y = MultiplyAdd(_ps_coscof_p2, y, z);
+  y = MultiplyAdd(_ps_minus_0p5, y, z);
+  y = MultiplyAdd(_ps_1, y, z);
 
   /* Evaluate the second polynom  (Pi/4 <= x <= 0) */
 
-  __m128 y2 = _ps_sincof_p0;
-  y2 = _mm_mul_ps(y2, z);
-  y2 = _mm_add_ps(y2, _ps_sincof_p1);
-  y2 = _mm_mul_ps(y2, z);
-  y2 = _mm_add_ps(y2, _ps_sincof_p2);
-  y2 = _mm_mul_ps(y2, z);
-  y2 = _mm_mul_ps(y2, x);
-  y2 = _mm_add_ps(y2, x);
+  const __m128 zx = _mm_mul_ps(z, x);
+  __m128 y2 = MultiplyAdd(_ps_sincof_p1, _ps_sincof_p0, z);
+  y2 = MultiplyAdd(_ps_sincof_p2, y2, z);
+  y2 = MultiplyAdd(x, y2, zx);
 
   /* select the correct result from the two polynoms */
   xmm3 = poly_mask;

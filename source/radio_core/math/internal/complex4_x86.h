@@ -51,17 +51,17 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
                           const Complex b,
                           const Complex c,
                           const Complex d) -> RegisterType {
-    // NOTE: Can not trust order of function arguments in memory, so ensure they
-    // are loaded into a continuous memory chunk.
-    //
-    // TODO(sergey): Optimize this somehow, avoiding possible extra memory
-    // transfers.
-    const Complex values[4] = {a, b, c, d};
-    return Load(values);
+    RegisterType r;
+    r.val[0] = _mm_set_ps(d.real, c.real, b.real, a.real);
+    r.val[1] = _mm_set_ps(d.imag, c.imag, b.imag, a.imag);
+    return r;
   }
 
   static inline auto Load(const Complex& value) -> RegisterType {
-    return Load(value, value, value, value);
+    RegisterType r;
+    r.val[0] = _mm_set1_ps(value.real);
+    r.val[1] = _mm_set1_ps(value.imag);
+    return r;
   }
 
   static inline auto Load(const typename Float4::RegisterType& real,
@@ -111,6 +111,8 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
 
   static inline auto Multiply(const RegisterType& lhs, const RegisterType& rhs)
       -> RegisterType {
+#  if 0
+    // Naive implementation.
     const __m128 ac = _mm_mul_ps(lhs.val[0], rhs.val[0]);
     const __m128 bd = _mm_mul_ps(lhs.val[1], rhs.val[1]);
     const __m128 ad = _mm_mul_ps(lhs.val[0], rhs.val[1]);
@@ -120,6 +122,17 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
     result.val[0] = _mm_sub_ps(ac, bd);
     result.val[1] = _mm_add_ps(ad, bc);
     return result;
+#  else
+    // FMA-optimized code path (whenever available).
+    RegisterType result;
+    // ac - bd
+    result.val[0] = internal::x86::MultiplySub(
+        _mm_mul_ps(lhs.val[0], rhs.val[0]), lhs.val[1], rhs.val[1]);
+    // ad + bc
+    result.val[1] = internal::x86::MultiplyAdd(
+        _mm_mul_ps(lhs.val[0], rhs.val[1]), lhs.val[1], rhs.val[0]);
+    return result;
+#  endif
   }
 
   static inline auto Multiply(const RegisterType& lhs,
@@ -133,6 +146,8 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
 
   static inline auto Divide(const RegisterType& lhs, const RegisterType& rhs)
       -> RegisterType {
+#  if 0
+    // Naive implementation.
     const __m128 ac = _mm_mul_ps(lhs.val[0], rhs.val[0]);
     const __m128 bd = _mm_mul_ps(lhs.val[1], rhs.val[1]);
     const __m128 ad = _mm_mul_ps(lhs.val[0], rhs.val[1]);
@@ -147,6 +162,23 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
     result.val[0] = _mm_mul_ps(_mm_add_ps(ac, bd), den_inv);
     result.val[1] = _mm_mul_ps(_mm_sub_ps(bc, ad), den_inv);
     return result;
+#  else
+    // FMA-optimized code path (whenever available).
+    // den = c^2 + d^2.
+    const __m128 den = internal::x86::MultiplyAdd(
+        _mm_mul_ps(rhs.val[0], rhs.val[0]), rhs.val[1], rhs.val[1]);
+    const __m128 den_inv = internal::x86::Reciprocal(den);
+    // real numerator: ac + bd
+    const __m128 real_num = internal::x86::MultiplyAdd(
+        _mm_mul_ps(lhs.val[1], rhs.val[1]), lhs.val[0], rhs.val[0]);
+    // imag numerator: bc - ad
+    const __m128 imag_num = internal::x86::MultiplySub(
+        _mm_mul_ps(lhs.val[1], rhs.val[0]), lhs.val[0], rhs.val[1]);
+    RegisterType result;
+    result.val[0] = _mm_mul_ps(real_num, den_inv);
+    result.val[1] = _mm_mul_ps(imag_num, den_inv);
+    return result;
+#  endif
   }
 
   //////////////////////////////////////////////////////////////////////////////
@@ -245,14 +277,8 @@ struct VectorizedComplexTypeInfo<float, 4, true> {
   }
 
   static inline auto Abs(const RegisterType& value) -> Float4 {
-#  if ISA_CPU_X86_AVX
-    const __m256 magnitude_sq = _mm256_castps128_ps256(NormImpl(value));
-    const __m256 magnitude = _mm256_sqrt_ps(magnitude_sq);
-    return Float4(_mm256_castps256_ps128(magnitude));
-#  else
     const __m128 magnitude_sq = NormImpl(value);
     return Float4(_mm_sqrt_ps(magnitude_sq));
-#  endif
   }
 
   static inline auto FastAbs(const RegisterType& value) -> Float4 {

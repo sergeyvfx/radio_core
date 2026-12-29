@@ -21,36 +21,6 @@ static_assert(ISA_CPU_X86_SSE2, "SSE 2 is the required minimum");
 template <class T, int N, bool SpecializationMarker>
 struct VectorizedIntTypeInfo;
 
-namespace internal::x64 {
-
-// An implementation pf _mm_min_epi32() from SSE4.1 which falls back to an
-// emulation for SSE2.
-inline auto mm_min_epi32(__m128i a, __m128i b) -> __m128i {
-#  if ISA_CPU_X86_SSE4_1
-  return _mm_min_epi32(a, b);
-#  else
-  const __m128i mask = _mm_cmplt_epi32(a, b);
-  a = _mm_and_si128(a, mask);
-  b = _mm_andnot_si128(mask, b);
-  return _mm_or_si128(a, b);
-#  endif
-}
-
-// An implementation pf _mm_max_epi32() from SSE4.1 which falls back to an
-// emulation for SSE2.
-inline auto mm_max_epi32(__m128i a, __m128i b) -> __m128i {
-#  if ISA_CPU_X86_SSE4_1
-  return _mm_max_epi32(a, b);
-#  else
-  const __m128i mask = _mm_cmpgt_epi32(a, b);
-  a = _mm_and_si128(a, mask);
-  b = _mm_andnot_si128(mask, b);
-  return _mm_or_si128(a, b);
-#  endif
-}
-
-}  // namespace internal::x64
-
 template <>
 struct VectorizedIntTypeInfo<uint32_t, 4, true> {
   using RegisterType = __m128i;
@@ -139,33 +109,52 @@ struct VectorizedIntTypeInfo<uint32_t, 4, true> {
                              const uint32_t new_lane_value) -> __m128i {
     static_assert(Index >= 0);
     static_assert(Index < kSize);
-
-    // TODO(sergey): With SSE4 available _mm_insert_ps or _mm_insert_epi16 can
-    // be used.
-
+#  if ISA_CPU_X86_SSE4_1
+    return _mm_insert_epi32(value, int(new_lane_value), Index);
+#  else
     alignas(16) uint32_t tmp[4];
     Store(value, tmp);
     tmp[Index] = new_lane_value;
-
     return Load(tmp);
+#  endif
   }
 
   //////////////////////////////////////////////////////////////////////////////
   // Non-class functions.
 
   static inline auto Min(const __m128i& a, const __m128i& b) -> __m128i {
-    return internal::x64::mm_min_epi32(a, b);
+    const __m128i sign_bit = _mm_set1_epi32(int(0x80000000u));
+    const __m128i ua = _mm_xor_si128(a, sign_bit);
+    const __m128i ub = _mm_xor_si128(b, sign_bit);
+    __m128i result;
+#  if ISA_CPU_X86_SSE4_1
+    result = _mm_min_epi32(ua, ub);
+#  else
+    const __m128i mask = _mm_cmplt_epi32(ua, ub);
+    result = _mm_or_si128(_mm_and_si128(ua, mask), _mm_andnot_si128(mask, ub));
+#  endif
+    return _mm_xor_si128(result, sign_bit);
   }
 
   static inline auto Max(const __m128i& a, const __m128i& b) -> __m128i {
-    return internal::x64::mm_max_epi32(a, b);
+    const __m128i sign_bit = _mm_set1_epi32(int(0x80000000u));
+    const __m128i ua = _mm_xor_si128(a, sign_bit);
+    const __m128i ub = _mm_xor_si128(b, sign_bit);
+    __m128i result;
+#  if ISA_CPU_X86_SSE4_1
+    result = _mm_max_epi32(ua, ub);
+#  else
+    const __m128i mask = _mm_cmpgt_epi32(ua, ub);
+    result = _mm_or_si128(_mm_and_si128(ua, mask), _mm_andnot_si128(mask, ub));
+#  endif
+    return _mm_xor_si128(result, sign_bit);
   }
 
   static inline auto HorizontalMax(const __m128i& value) -> uint32_t {
     const __m128i max1 = _mm_shuffle_epi32(value, _MM_SHUFFLE(0, 0, 3, 2));
-    const __m128i max2 = internal::x64::mm_max_epi32(value, max1);
+    const __m128i max2 = Max(value, max1);
     const __m128i max3 = _mm_shuffle_epi32(max2, _MM_SHUFFLE(0, 0, 0, 1));
-    return _mm_cvtsi128_si32(internal::x64::mm_max_epi32(max2, max3));
+    return _mm_cvtsi128_si32(Max(max2, max3));
   }
 
   static inline auto Select(const __m128i& mask,
