@@ -41,7 +41,7 @@ inline void DesignLowPassFilter(std::span<T> h,
                                 const T cutoff_frequency,
                                 const T sampling_frequency = 2) {
   Verify(cutoff_frequency <= sampling_frequency / 2,
-         "Nyquest requirement for cutoff_frequency");
+         "Nyquist requirement for cutoff_frequency");
 
   // Calculate filter coefficients.
   const T ft = cutoff_frequency / sampling_frequency;
@@ -95,9 +95,9 @@ inline void DesignBandPassFilter(std::span<T> h,
                                  const T sampling_frequency = 2) {
   // Validate frequencies.
   Verify(cutoff_frequency_start <= sampling_frequency / 2,
-         "Nyquest requirement for cutoff_frequency_start");
+         "Nyquist requirement for cutoff_frequency_start");
   Verify(cutoff_frequency_end <= sampling_frequency / 2,
-         "Nyquest requirement for cutoff_frequency_end");
+         "Nyquist requirement for cutoff_frequency_end");
 
   const T ft1 = cutoff_frequency_start / sampling_frequency;
   const T ft2 = cutoff_frequency_end / sampling_frequency;
